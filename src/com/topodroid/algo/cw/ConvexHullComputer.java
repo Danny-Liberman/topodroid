@@ -63,22 +63,23 @@ public class ConvexHullComputer
    */
   public int getBordersSize() { return mBorders.size(); }
 
-  /** add a shot to a station index (Danny Liberman)
+  /** add an item to a station index (Danny Liberman)
+   * @param <T>     item type
    * @param index   station index
    * @param station station
-   * @param shot    shot
+   * @param item    item to add
    */
-  private static void addShotToIndex(
-          Map<Cave3DStation, List<Cave3DShot>> index,
+  private static <T> void addToIndex(
+          Map<Cave3DStation, List<T>> index,
           Cave3DStation station,
-          Cave3DShot shot
+          T item
   ) {
-    List<Cave3DShot> list = index.get(station);
+    List<T> list = index.get(station);
     if (list == null) {
       list = new ArrayList<>();
       index.put(station, list);
     }
-    list.add(shot);
+    list.add(item);
   }
 
   /** @return a station shot-list (or an empty collection) (Danny Liberman)
@@ -102,14 +103,14 @@ public class ConvexHullComputer
     Map<Cave3DStation, List<Cave3DShot>> legsByStation = new IdentityHashMap<>();
     Map<Cave3DStation, List<Cave3DShot>> splaysByStation = new IdentityHashMap<>();
     for ( Cave3DShot shot : mParser.getShots() ) {
-      addShotToIndex( legsByStation, shot.from_station, shot );
+      addToIndex( legsByStation, shot.from_station, shot );
       // Avoid indexing self-loop legs twice.
       if ( shot.from_station != shot.to_station ) {
-        addShotToIndex( legsByStation, shot.to_station, shot );
+        addToIndex( legsByStation, shot.to_station, shot );
       }
     }
     for ( Cave3DShot splay : mParser.getSplays() ) {
-      addShotToIndex( splaysByStation, splay.from_station, splay );
+      addToIndex( splaysByStation, splay.from_station, splay );
     }
 
     for ( Cave3DShot sh : mShots ) {
@@ -140,26 +141,66 @@ public class ConvexHullComputer
 
     // for ( CWConvexHull cv : mWalls ) cv.randomizePoints( 0.1f );
     if ( GlModel.mSplitTriangles ) {
-      // synchronized( paths_borders )
-      {
-        // TDLog.v( "CW-Hull borders. nr walls " + mWalls.size() );
-        for ( int k1 = 0; k1 < mWalls.size(); ++ k1 ) {
-          CWConvexHull cv1 = mWalls.get( k1 );
-          for ( int k2 = k1+1; k2 < mWalls.size(); ++ k2 ) {
-            CWConvexHull cv2 = mWalls.get( k2 );
-            if ( cv1.mFrom == cv2.mFrom || cv1.mFrom == cv2.mTo || cv1.mTo == cv2.mFrom || cv1.mTo == cv2.mTo ) {
-              CWBorder cwb = new CWBorder( cv1, cv2, 0.00001f );
-              if ( cwb.makeBorder( ) ) {
-                mBorders.add( cwb );
-                cwb.splitCWTriangles();
-              }
-            }
-          }
-        }
-        // TDLog.v( "CW-Hull borders done, nr borders " + mBorders.size() );
-      }
+      computeBorders();
     }
     return true;
+  }
+
+  /** build an index of walls by station (Danny Liberman)
+   * @return the station index
+   */
+  private Map<Cave3DStation, List<Integer>> buildWallsByStation()
+  {
+    Map<Cave3DStation, List<Integer>> wallsByStation = new IdentityHashMap<>();
+
+    for (int k = 0; k < mWalls.size(); ++k) {
+      CWConvexHull cv = mWalls.get(k);
+      addToIndex(wallsByStation, cv.mFrom, k);
+      if (cv.mFrom != cv.mTo) {
+        addToIndex(wallsByStation, cv.mTo, k);
+      }
+    }
+    return wallsByStation;
+  }
+
+  /** compute borders between walls sharing a station
+   */
+  private void computeBorders()
+  {
+    Map<Cave3DStation, List<Integer>> wallsByStation = buildWallsByStation();
+
+    // synchronized( paths_borders )
+    {
+      // TDLog.v( "CW-Hull borders. nr walls " + mWalls.size() );
+      for (int k1 = 0; k1 < mWalls.size(); ++k1) {
+        CWConvexHull cv1 = mWalls.get(k1);
+
+        List<Integer> from = wallsByStation.get(cv1.mFrom);
+        List<Integer> to = wallsByStation.get(cv1.mTo);
+
+        int i = 0; int j = 0;
+
+        while (i < from.size() || j < to.size()) {
+          int a = i < from.size() ? from.get(i) : Integer.MAX_VALUE;
+          int b = j < to.size() ? to.get(j) : Integer.MAX_VALUE;
+          int k2 = Math.min(a, b);
+
+          if (a == k2) ++i;
+          if (b == k2) ++j;
+
+          if (k2 <= k1) continue;
+
+          CWConvexHull cv2 = mWalls.get(k2);
+
+          CWBorder cwb = new CWBorder(cv1, cv2, 0.00001f);
+          if (cwb.makeBorder()) {
+            mBorders.add(cwb);
+            cwb.splitCWTriangles();
+          }
+        }
+      }
+      // TDLog.v( "CW-Hull borders done, nr borders " + mBorders.size() );
+    }
   }
 
   /** @return the estimate of the volume of the model
