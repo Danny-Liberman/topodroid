@@ -63,7 +63,7 @@ public class ConvexHullComputer
    */
   public int getBordersSize() { return mBorders.size(); }
 
-  /** add a shot to a station index (Danny Liebermann)
+  /** add a shot to a station index (Danny Liberman)
    * @param index   station index
    * @param station station
    * @param shot    shot
@@ -81,7 +81,7 @@ public class ConvexHullComputer
     list.add(shot);
   }
 
-  /** @return a station shot-list (or an empty collection) (Danny Liebermann)
+  /** @return a station shot-list (or an empty collection) (Danny Liberman)
    * @param index    station index
    * @param station  station
    */
@@ -97,7 +97,7 @@ public class ConvexHullComputer
   public boolean computeWalls( )
   {
     TopoDroidApp.updateAnalytic( TDAnalytics.WALL_CW );
-    // Index legs and splays by station to avoid repeated full-list scans. (Danny Liebermnn)
+    // Index legs and splays by station to avoid repeated full-list scans. (Danny Liberman)
     // Use identity-based keys to preserve the original station comparisons (==).
     Map<Cave3DStation, List<Cave3DShot>> legsByStation = new IdentityHashMap<>();
     Map<Cave3DStation, List<Cave3DShot>> splaysByStation = new IdentityHashMap<>();
@@ -116,7 +116,7 @@ public class ConvexHullComputer
       Cave3DStation sf = sh.from_station;
       Cave3DStation st = sh.to_station;
       if ( sf != null && st != null ) {
-	    // use the station index (Danny Liebermann)
+	    // use the station index (Danny Liberman)
         ArrayList< Cave3DShot > legs1   = mParser.getLegsAt( sf, st, getIndexedShots( legsByStation, sf ) );
         ArrayList< Cave3DShot > legs2   = mParser.getLegsAt( st, sf, getIndexedShots( legsByStation, st ) );
         ArrayList< Cave3DShot > splays1 = new ArrayList<>( getIndexedShots( splaysByStation, sf ) );
